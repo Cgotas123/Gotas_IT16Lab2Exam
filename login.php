@@ -1,22 +1,34 @@
 <?php
-session_start();
+require_once 'security.php';
+secure_session_start();
 include("db.php");
 
 if(isset($_POST['login'])){
 
-    $username = $_POST['username'];
-    $password = $_POST['password'];
+    $username = post_string('username', 100);
+    $password = post_string('password', 255);
 
-    $query = "SELECT * FROM users 
-              WHERE username='$username' 
-              AND password='$password'";
-
-    $result = mysqli_query($conn, $query);
-
-    if(mysqli_num_rows($result) > 0){
-        $_SESSION['user'] = $username;
-        header("Location: dashboard.php");
+    if ($username === '' || $password === '') {
+        echo 'Invalid Login';
     } else {
+        $stmt = mysqli_prepare($conn, 'SELECT id, username, password FROM users WHERE username = ? LIMIT 1');
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 's', $username);
+            mysqli_stmt_execute($stmt);
+            $result = mysqli_stmt_get_result($stmt);
+
+            $user = $result ? mysqli_fetch_assoc($result) : null;
+            mysqli_stmt_close($stmt);
+
+            if ($user && is_string($user['password']) && password_verify($password, $user['password'])) {
+                session_regenerate_id(true);
+                $_SESSION['user_id'] = (int)$user['id'];
+                $_SESSION['username'] = $user['username'];
+                header("Location: dashboard.php");
+                exit();
+            }
+        }
+
         echo "Invalid Login";
     }
 }

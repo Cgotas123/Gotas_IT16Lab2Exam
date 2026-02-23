@@ -1,10 +1,8 @@
 <?php
-session_start();
+require_once 'security.php';
+secure_session_start();
+require_login();
 include("db.php");
-
-if(!isset($_SESSION['user'])){
-    header("Location: login.php");
-}
 ?>
 
 <!DOCTYPE html>
@@ -15,7 +13,7 @@ if(!isset($_SESSION['user'])){
 </head>
 <body>
 
-<h2>Welcome <?php echo $_SESSION['user']; ?></h2>
+<h2>Welcome <?php echo e((string)($_SESSION['username'] ?? '')); ?></h2>
 
 <a href="add_student.php">Add Student</a> |
 <a href="logout.php">Logout</a>
@@ -33,23 +31,36 @@ if(!isset($_SESSION['user'])){
 </tr>
 
 <?php
-$result = mysqli_query($conn, "SELECT * FROM students");
+$stmt = mysqli_prepare($conn, 'SELECT s.id, s.student_id, s.fullname, s.email, c.code AS course_code FROM students s LEFT JOIN courses c ON c.id = s.course_id ORDER BY s.id DESC');
+$result = null;
+if ($stmt) {
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+}
 
-while($row = mysqli_fetch_assoc($result)){
+while($result && ($row = mysqli_fetch_assoc($result))){
 ?>
 <tr>
-    <td><?php echo $row['id']; ?></td>
-    <td><?php echo $row['student_id']; ?></td>
-    <td><?php echo $row['fullname']; ?></td>
-    <td><?php echo $row['email']; ?></td>
-    <td><?php echo $row['course']; ?></td>
+    <td><?php echo e((string)$row['id']); ?></td>
+    <td><?php echo e((string)$row['student_id']); ?></td>
+    <td><?php echo e((string)$row['fullname']); ?></td>
+    <td><?php echo e((string)$row['email']); ?></td>
+    <td><?php echo e((string)$row['course_code']); ?></td>
     <td>
-        <a href="delete_student.php?id=<?php echo $row['id']; ?>">
-            Delete
-        </a>
+        <form method="POST" action="delete_student.php" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="<?php echo e(get_csrf_token()); ?>">
+            <input type="hidden" name="id" value="<?php echo e((string)$row['id']); ?>">
+            <button type="submit">Delete</button>
+        </form>
     </td>
 </tr>
 <?php } ?>
+
+<?php
+if ($stmt) {
+    mysqli_stmt_close($stmt);
+}
+?>
 
 </table>
 
