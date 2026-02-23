@@ -17,7 +17,9 @@ if(isset($_POST['add'])){
     $emailOk = ($email === '') ? false : (filter_var($email, FILTER_VALIDATE_EMAIL) !== false);
 
     if ($student_id === '' || $fullname === '' || !$emailOk || $course === '') {
-        echo 'Invalid input';
+        flash_set('error', 'Invalid input');
+        header('Location: add_student.php');
+        exit();
     } else {
         $courseId = null;
         $stmtCourse = mysqli_prepare($conn, 'SELECT id FROM courses WHERE code = ? LIMIT 1');
@@ -48,12 +50,15 @@ if(isset($_POST['add'])){
                 mysqli_stmt_bind_param($stmt, 'sssi', $student_id, $fullname, $email, $courseId);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
+                flash_set('success', 'Student added');
                 header("Location: dashboard.php");
                 exit();
             }
         }
 
-        echo 'Failed to add student';
+        flash_set('error', 'Failed to add student');
+        header('Location: add_student.php');
+        exit();
     }
 }
 ?>
@@ -62,20 +67,37 @@ if(isset($_POST['add'])){
 <html>
 <head>
 <title>Add Student</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<h2>Add Student</h2>
+<div class="container">
+    <h2>Add Student</h2>
 
-<form method="POST">
-    <input type="hidden" name="csrf_token" value="<?php echo e(get_csrf_token()); ?>">
-    Student ID: <input type="text" name="student_id"><br>
-    Full Name: <input type="text" name="fullname"><br>
-    Email: <input type="text" name="email"><br>
-    Course: <input type="text" name="course"><br>
-    Course Description: <input type="text" name="course_description"><br>
-    <button name="add">Add</button>
-</form>
+    <?php
+    $success = flash_get('success');
+    $error = flash_get('error');
+    if ($success !== '') {
+        echo '<div class="alert success">' . e($success) . '</div>';
+    }
+    if ($error !== '') {
+        echo '<div class="alert error">' . e($error) . '</div>';
+    }
+    ?>
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="<?php echo e(get_csrf_token()); ?>">
+        <input type="text" name="student_id" placeholder="Student ID" required><br>
+        <input type="text" name="fullname" placeholder="Full Name" required><br>
+        <input type="email" name="email" placeholder="Email" required><br>
+        <input type="text" name="course" placeholder="Course Code" required><br>
+        <input type="text" name="course_description" placeholder="Course Description"><br>
+        <div class="row">
+            <a class="btn secondary" href="dashboard.php">Back</a>
+            <button name="add">Add</button>
+        </div>
+    </form>
+</div>
 
 </body>
 </html>
